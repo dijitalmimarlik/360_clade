@@ -1,428 +1,852 @@
 <!DOCTYPE html>
-<html>
+<html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Proje Adı | CMS 360</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Proje Adı | 360° Sanal Tur</title>
+<meta name="description" content="360° interaktif sanal tur — mekanları gerçekçi bir şekilde keşfedin.">
+<meta name="theme-color" content="#0b0b0b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%230b0b0b' stroke='%2343627D' stroke-width='6'/%3E%3Ctext x='50' y='62' font-size='34' text-anchor='middle' fill='%2343627D' font-family='Arial' font-weight='bold'%3E360%3C/text%3E%3C/svg%3E">
+
+<!--
+  ============================================================
+  CMS 360 — HIZLI KULLANIM KILAVUZU (bu bloğu silebilirsiniz)
+  ============================================================
+  1) YENİ MEKAN EKLEMEK İÇİN:
+     Aşağıdaki <script> içindeki `CMS` objesine yeni bir satır ekleyin:
+       mutfak2: {
+         title: "Yeni Oda",
+         icon: "🏠",
+         image: "yenioda.jpg",
+         description: "Kısa açıklama (opsiyonel).",
+         plan: { x: 120, y: 60 },
+         links: [{ to: "living", pitch: 0, yaw: 45 }]
+       }
+     - image: eşdeğer 360° (equirectangular) fotoğrafın dosya adı.
+     - plan.x / plan.y: plan.png üzerindeki nokta konumu (piksel).
+     - links: geçiş yapılabilecek diğer mekanlar. pitch/yaw ile ok
+       yönünü, fotoğraftaki gerçek kapı/geçiş yönüne göre ayarlayın
+       (yaw: 0-360 yatay açı, pitch: -90/90 dikey açı).
+
+  2) GÖRSELLERİ DEĞİŞTİRMEK İÇİN:
+     Bu dosyayla aynı klasöre kendi 360° fotoğraflarınızı (jpg) ve
+     kat planı görselinizi (plan.png) koyup CMS içindeki dosya
+     adlarını güncelleyin. Görseller yoksa uygulama bunu algılayıp
+     kullanıcıya bir hata mesajı gösterir (kırık ekran yerine).
+
+  3) MARKA / RENK:
+     Aşağıdaki :root { } bloğundaki CSS değişkenlerini değiştirerek
+     tüm arayüz rengini ve marka adını tek yerden güncelleyebilirsiniz.
+
+  4) KLAVYE KISAYOLLARI (kullanıcıya "?" butonundan da gösterilir):
+       →  / ←   : sonraki / önceki mekân
+       F         : tam ekran aç/kapat
+       A         : otomatik döndürmeyi aç/kapat
+       M         : mini planı göster/gizle
+       I         : mekân bilgisini göster/gizle
+       V         : hareket sensörü (VR/jiroskop) modu
+       S         : bağlantıyı paylaş / kopyala
+
+  5) GITHUB PAGES'E YÜKLEME:
+     Bu dosyayı (index.html), görselleri ve plan.png'yi aynı repoya
+     atıp Settings > Pages > Branch: main / (root) seçin. Birkaç
+     dakika içinde https://kullaniciadi.github.io/repo-adi/ adresinde
+     yayında olur. Kendi alan adınızı bağlamak isterseniz repo
+     köküne bir CNAME dosyası eklemeniz yeterli.
+  ============================================================
+-->
 
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pannellum/build/pannellum.css">
 <script src="https://cdn.jsdelivr.net/npm/pannellum/build/pannellum.js"></script>
 
 <style>
-body {
-  margin: 0;
-  overflow: hidden;
-  background: #0b0b0b;
-  font-family: Helvetica, Arial, sans-serif;
-  color: white;
+:root {
+  --bg: #0b0b0b;
+  --panel: rgba(0,0,0,0.35);
+  --panel-border: rgba(255,255,255,0.15);
+  --accent: #43627D;
+  --accent-bright: #5f88ab;
+  --text: #ffffff;
+  --radius: 10px;
+  --blur: 10px;
 }
 
-/* 360 */
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--bg);
+  font-family: Helvetica, Arial, sans-serif;
+  color: var(--text);
+  height: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
 #panorama {
   width: 100%;
   height: 100vh;
+  height: 100dvh;
 }
 
-/* PANNELLUM MENÜSÜNÜN ÇIKMASINI KESİN OLARAK ENGELLEYEN CSS */
-.pnm-context-menu, 
-div[class*="context-menu"], 
-.pnm-context-menu * {
+/* Pannellum'un sağ tık / built-in context menüsünü tamamen engelle */
+.pnlm-context-menu,
+div[class*="context-menu"],
+.pnlm-context-menu * {
   display: none !important;
   visibility: hidden !important;
   opacity: 0 !important;
   pointer-events: none !important;
 }
 
-/* BRAND */
+/* pannellum load box'ı kendi loader'ımızla değiştiriyoruz */
+.pnlm-load-box { display: none !important; }
+.pnlm-compass { display: none !important; } /* kendi pusulamızı kullanıyoruz */
+
+/* ---------- Ortak panel stili ---------- */
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius);
+  backdrop-filter: blur(var(--blur));
+  -webkit-backdrop-filter: blur(var(--blur));
+}
+
+/* ---------- Marka ---------- */
 .brand {
   position: absolute;
   top: 20px;
   left: 20px;
   z-index: 999;
-  background: rgba(0,0,0,0.35);
   padding: 10px 14px;
-  border-radius: 10px;
-  backdrop-filter: blur(10px);
   font-size: 13px;
   letter-spacing: 2px;
+  opacity: 0;
+  animation: fadeDown .6s ease .1s forwards;
 }
 
-/* UI */
+/* ---------- Üst bilgi kutusu ---------- */
 .ui {
   position: absolute;
   top: 70px;
   left: 20px;
   z-index: 999;
-  background: rgba(0,0,0,0.35);
   padding: 10px 14px;
-  border-radius: 10px;
-  backdrop-filter: blur(10px);
+  max-width: 260px;
+  opacity: 0;
+  animation: fadeDown .6s ease .25s forwards;
+  cursor: pointer;
 }
 
-.ui .title {
-  font-size: 14px;
-  letter-spacing: 2px;
+.ui .title { font-size: 14px; letter-spacing: 2px; }
+.ui .subtitle { font-size: 13px; opacity: .8; margin-top: 4px; display: flex; align-items: center; gap: 6px; }
+.ui .desc {
+  font-size: 12px;
+  line-height: 1.5;
+  opacity: .85;
+  margin-top: 8px;
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height .35s ease, margin-top .35s ease;
+}
+.ui.info-open .desc { max-height: 160px; margin-top: 8px; }
+.ui .hint { font-size: 10px; opacity: .5; margin-top: 6px; }
+
+@keyframes fadeDown {
+  from { opacity: 0; transform: translateY(-8px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 
-.ui .subtitle {
-  font-size: 13px;
-  opacity: 0.8;
-  margin-top: 4px;
-}
-
-/* FULLSCREEN */
-.fs {
+/* ---------- İkon butonları (sağ üst) ---------- */
+.icon-row {
   position: absolute;
   top: 20px;
   right: 20px;
   z-index: 999;
-  width: 36px;
-  height: 36px;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0,0,0,0.35);
-  border: 1px solid rgba(255,255,255,0.2);
-  border-radius: 8px;
-  cursor: pointer;
-  font-size: 18px;
+  gap: 10px;
+  opacity: 0;
+  animation: fadeDown .6s ease .25s forwards;
 }
 
-/* VR / GYRO BUTTON (YENİ) */
-.vr-btn {
-  position: absolute;
-  top: 20px;
-  right: 66px;
-  z-index: 999;
+.icon-btn {
   width: 36px;
   height: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0,0,0,0.35);
-  border: 1px solid rgba(255,255,255,0.2);
+  border: 1px solid var(--panel-border);
   border-radius: 8px;
   cursor: pointer;
   font-size: 16px;
-  transition: background 0.2s;
+  background: var(--panel);
+  backdrop-filter: blur(var(--blur));
+  transition: background .2s, transform .15s;
+  user-select: none;
 }
+.icon-btn:hover { transform: translateY(-1px); }
+.icon-btn.active { background: var(--accent); }
+.icon-btn:active { transform: scale(0.92); }
 
-/* PLAN */
+/* ---------- Pusula ---------- */
+#compass {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 998;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  animation: fadeDown .6s ease .3s forwards;
+  pointer-events: none;
+}
+#compass svg { width: 100%; height: 100%; }
+#compassNeedle { transform-origin: 50% 50%; transition: transform .1s linear; }
+
+/* ---------- Plan / mini harita ---------- */
 #plan-wrapper {
   position: absolute;
-  bottom: 24px;
+  bottom: 96px;
   left: 24px;
   z-index: 20;
+  padding: 8px;
+  transition: opacity .3s, transform .3s;
 }
+#plan-wrapper.hidden { opacity: 0; transform: scale(.9); pointer-events: none; }
 
-#plan {
-  width: 200px;
-}
+#plan { width: 190px; display: block; border-radius: 6px; }
 
 .node {
   position: absolute;
   width: 14px;
   height: 14px;
-  background: red;
+  background: var(--accent-bright);
+  border: 2px solid #fff;
   border-radius: 50%;
   cursor: pointer;
-  opacity: 0.85;
+  opacity: 0.9;
+  transform: translate(-50%, -50%);
+  transition: transform .2s, background .2s;
+  box-shadow: 0 0 0 0 rgba(95,136,171,.6);
+}
+.node:hover { transform: translate(-50%, -50%) scale(1.25); }
+.node.current {
+  background: #ffffff;
+  animation: pulse 1.8s infinite;
 }
 
-/* BOTTOM NAV */
+@keyframes pulse {
+  0%   { box-shadow: 0 0 0 0 rgba(255,255,255,.55); }
+  70%  { box-shadow: 0 0 0 10px rgba(255,255,255,0); }
+  100% { box-shadow: 0 0 0 0 rgba(255,255,255,0); }
+}
+
+/* ---------- Alt gezinme menüsü ---------- */
 .bottom-nav {
   position: absolute;
   bottom: 30px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 30;
-
   display: flex;
-  gap: 40px;
-
-  font-size: 22px;
-  letter-spacing: 1px;
-
-  padding: 10px 20px;
-  background: rgba(0,0,0,0.35);
-  border: 1px solid rgba(255,255,255,0.15);
-  border-radius: 12px;
-  backdrop-filter: blur(10px);
+  gap: 34px;
+  font-size: 15px;
+  letter-spacing: .5px;
+  padding: 12px 22px;
+  opacity: 0;
+  animation: fadeUp .6s ease .35s forwards;
 }
 
-.bottom-nav span {
+@keyframes fadeUp {
+  from { opacity: 0; transform: translate(-50%, 10px); }
+  to   { opacity: 1; transform: translate(-50%, 0); }
+}
+
+.bottom-nav .item {
   cursor: pointer;
   opacity: 0.6;
-  transition: 0.2s;
+  transition: .2s;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.bottom-nav .item .ic { font-size: 18px; }
+.bottom-nav .item:hover { opacity: 1; color: var(--accent-bright); }
+.bottom-nav .item.active { opacity: 1; color: var(--accent-bright); }
+.bottom-nav .item.active .ic { transform: scale(1.15); }
+
+/* ---------- Pannellum hotspot okları — markalı stil ---------- */
+.pnlm-hotspot-base {
+  filter: drop-shadow(0 0 4px rgba(0,0,0,.6));
+}
+.pnlm-scene-hotspot .pnlm-sprite {
+  background: var(--accent) !important;
+  border: 2px solid #fff;
+  animation: hotspotPulse 2s infinite;
+}
+@keyframes hotspotPulse {
+  0%,100% { filter: brightness(1); }
+  50%     { filter: brightness(1.35); }
 }
 
-.bottom-nav span:hover {
-  opacity: 1;
-  color: #43627D;
+/* ---------- Yükleniyor ekranı ---------- */
+#loader {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  transition: opacity .5s ease;
+}
+#loader.hide { opacity: 0; pointer-events: none; }
+.spinner {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 3px solid rgba(255,255,255,.15);
+  border-top-color: var(--accent-bright);
+  animation: spin .9s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+#loaderLabel { font-size: 13px; letter-spacing: 2px; opacity: .75; }
+
+/* ---------- Toast bildirimi ---------- */
+#toast {
+  position: absolute;
+  bottom: 100px;
+  left: 50%;
+  transform: translate(-50%, 12px);
+  z-index: 1500;
+  padding: 10px 18px;
+  font-size: 13px;
+  opacity: 0;
+  transition: opacity .25s, transform .25s;
+  pointer-events: none;
+  white-space: nowrap;
+}
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- Kısayol / yardım modalı ---------- */
+#helpModal {
+  position: fixed;
+  inset: 0;
+  z-index: 1800;
+  background: rgba(0,0,0,.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .25s;
+}
+#helpModal.show { opacity: 1; pointer-events: all; }
+#helpCard {
+  width: min(320px, 86vw);
+  padding: 22px 22px 18px;
+  transform: scale(.94);
+  transition: transform .25s;
+}
+#helpModal.show #helpCard { transform: scale(1); }
+#helpCard h3 { margin: 0 0 12px; font-size: 15px; letter-spacing: 1.5px; }
+#helpCard .row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  padding: 7px 0;
+  border-bottom: 1px solid rgba(255,255,255,.08);
+  opacity: .9;
+}
+#helpCard .row span:first-child { opacity: .6; }
+#helpCard kbd {
+  background: rgba(255,255,255,.12);
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 12px;
+}
+#helpCard .close-btn {
+  margin-top: 16px;
+  width: 100%;
+  padding: 9px;
+  border-radius: 8px;
+  border: 1px solid var(--panel-border);
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+  font-size: 13px;
+  letter-spacing: 1px;
 }
 
-.bottom-nav .active {
-  opacity: 1;
-  color: #43627D;
- 
+/* ---------- Görsel bulunamadı ekranı ---------- */
+#assetError {
+  position: fixed;
+  inset: 0;
+  z-index: 2500;
+  background: var(--bg);
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 30px;
+  gap: 10px;
 }
+#assetError.show { display: flex; }
+#assetError h2 { font-size: 16px; letter-spacing: 1px; }
+#assetError p { font-size: 13px; opacity: .7; max-width: 320px; line-height: 1.6; }
 
-/* MOBİL VE TABLET UYUMLULUK AYARLARI */
+/* ---------- Mobil / tablet uyumluluk ---------- */
 @media (max-width: 768px) {
-  .brand {
-    top: 12px;
-    left: 12px;
-    font-size: 11px;
-    padding: 6px 10px;
-  }
-  
-  .ui {
-    top: 55px;
-    left: 12px;
-    padding: 6px 10px;
-  }
-  
+  .brand { top: 12px; left: 12px; font-size: 11px; padding: 6px 10px; }
+  .ui { top: 52px; left: 12px; padding: 6px 10px; max-width: 200px; }
   .ui .title { font-size: 11px; }
   .ui .subtitle { font-size: 11px; }
-  
-  .fs {
-    top: 12px;
-    right: 12px;
-    width: 32px;
-    height: 32px;
-    font-size: 14px;
-  }
+  .ui .desc { font-size: 11px; }
 
-  /* Mobil VR Buton Konumu */
-  .vr-btn {
-    top: 12px;
-    right: 50px;
-    width: 32px;
-    height: 32px;
-    font-size: 14px;
-  }
+  .icon-row { top: 12px; right: 12px; gap: 8px; }
+  .icon-btn { width: 32px; height: 32px; font-size: 14px; }
+
+  #compass { top: 12px; width: 38px; height: 38px; }
 
   .bottom-nav {
     bottom: 12px;
     width: calc(100% - 32px);
-    max-width: 400px;
-    gap: 15px;
-    font-size: 14px;
-    padding: 8px 12px;
+    max-width: 420px;
+    gap: 14px;
+    font-size: 11px;
+    padding: 9px 10px;
     justify-content: center;
     flex-wrap: wrap;
   }
+  .bottom-nav .item .ic { font-size: 16px; }
 
-  #plan-wrapper {
-    bottom: 65px;
-    left: 12px;
-    transform: scale(0.7);
-    transform-origin: bottom left;
-  }
+  #plan-wrapper { bottom: 78px; left: 12px; transform: scale(.68); transform-origin: bottom left; }
+  #plan-wrapper.hidden { transform: scale(.55); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
 }
 </style>
 </head>
 
 <body>
 
-<div class="brand">şirket</div>
-
-<div class="ui">
-  <div class="title" id="projectTitle">proje adı</div>
-  <div class="subtitle" id="label">mekan adı</div>
+<!-- YÜKLENİYOR EKRANI -->
+<div id="loader">
+  <div class="spinner"></div>
+  <div id="loaderLabel">MEKÂN YÜKLENİYOR…</div>
 </div>
 
-<div class="vr-btn" onclick="toggleVR()">🕶️</div>
-<div class="fs" onclick="toggleFullscreen()">⛶</div>
+<!-- GÖRSEL BULUNAMADI EKRANI -->
+<div id="assetError">
+  <h2>Görsel bulunamadı</h2>
+  <p id="assetErrorMsg">Bu mekâna ait 360° fotoğraf yüklenemedi. Lütfen dosya adının ve konumunun CMS listesindeki
+  ile eşleştiğinden emin olun.</p>
+</div>
+
+<div class="brand" id="brand">ŞİRKET</div>
+
+<div class="ui panel" id="uiBox">
+  <div class="title" id="projectTitle">PROJE ADI</div>
+  <div class="subtitle"><span id="label">Mekân adı</span></div>
+  <div class="desc" id="descBox"></div>
+  <div class="hint">bilgi için dokun</div>
+</div>
+
+<div id="compass">
+  <svg viewBox="0 0 100 100">
+    <circle cx="50" cy="50" r="46" fill="rgba(0,0,0,0.35)" stroke="rgba(255,255,255,0.25)" stroke-width="2"/>
+    <text x="50" y="20" text-anchor="middle" font-size="12" fill="#fff" opacity="0.8" font-family="Helvetica">K</text>
+    <g id="compassNeedle">
+      <polygon points="50,14 45,50 55,50" fill="#e0483c"/>
+      <polygon points="50,86 45,50 55,50" fill="#eee"/>
+    </g>
+  </svg>
+</div>
+
+<div class="icon-row">
+  <div class="icon-btn" id="helpBtn" title="Kısayollar">?</div>
+  <div class="icon-btn" id="shareBtn" title="Paylaş">🔗</div>
+  <div class="icon-btn" id="autoBtn" title="Otomatik döndür">↻</div>
+  <div class="icon-btn" id="vrBtn" title="Hareket sensörü">🕶️</div>
+  <div class="icon-btn" id="fsBtn" title="Tam ekran">⛶</div>
+</div>
 
 <div id="panorama"></div>
 
-<div id="plan-wrapper">
-  <img id="plan" src="plan.png">
+<div id="plan-wrapper" class="panel">
+  <img id="plan" src="plan.png" alt="Kat planı" onerror="this.parentElement.style.display='none'">
   <div id="planNodes"></div>
 </div>
 
-<div class="bottom-nav" id="nav"></div>
+<div class="bottom-nav panel" id="nav"></div>
+
+<div id="toast" class="panel"></div>
+
+<div id="helpModal">
+  <div id="helpCard" class="panel">
+    <h3>KISAYOLLAR</h3>
+    <div class="row"><span>Sonraki / önceki mekân</span><span><kbd>→</kbd> <kbd>←</kbd></span></div>
+    <div class="row"><span>Tam ekran</span><span><kbd>F</kbd></span></div>
+    <div class="row"><span>Otomatik döndürme</span><span><kbd>A</kbd></span></div>
+    <div class="row"><span>Mini plan göster/gizle</span><span><kbd>M</kbd></span></div>
+    <div class="row"><span>Mekân bilgisi</span><span><kbd>I</kbd></span></div>
+    <div class="row"><span>Hareket sensörü (VR)</span><span><kbd>V</kbd></span></div>
+    <div class="row"><span>Bağlantıyı paylaş</span><span><kbd>S</kbd></span></div>
+    <button class="close-btn" id="helpClose">KAPAT</button>
+  </div>
+</div>
 
 <script>
-
-/* =========================
-   CMS
-========================= */
+/* =========================================================
+   CMS — mekânlarınızı burada tanımlayın
+   ========================================================= */
 const CMS = {
   living: {
     title: "Salon",
+    icon: "🛋️",
     image: "living.jpg",
+    description: "Geniş salon alanı, doğal ışık ve bahçeye açılan geçiş.",
     plan: { x: 60, y: 40 },
-    links: ["kitchen", "garden"]
+    links: [
+      { to: "kitchen", pitch: 0, yaw: 60 },
+      { to: "garden",  pitch: 0, yaw: 210 }
+    ]
   },
-
   kitchen: {
     title: "Mutfak",
+    icon: "🍳",
     image: "kitchen.jpg",
+    description: "Modern mutfak tasarımı ve ankastre çözümler.",
     plan: { x: 140, y: 80 },
-    links: ["living"]
+    links: [
+      { to: "living", pitch: 0, yaw: 240 }
+    ]
   },
-
   garden: {
     title: "Bahçe",
+    icon: "🌳",
     image: "garden.jpg",
+    description: "Peyzaj düzenlemesiyle özel bahçe alanı.",
     plan: { x: 90, y: 140 },
-    links: ["living"]
+    links: [
+      { to: "living", pitch: 0, yaw: 30 }
+    ]
   }
 };
 
-/* =========================
-   BUILD SCENES
-========================= */
-const scenes = {};
+const START_SCENE = "living";
 
+/* =========================================================
+   SAHNELERİ OLUŞTUR
+   ========================================================= */
+const scenes = {};
 Object.keys(CMS).forEach(key => {
+  const room = CMS[key];
   scenes[key] = {
-    panorama: CMS[key].image,
-    hotSpots: CMS[key].links.map(target => ({
-      pitch: 0,
-      yaw: 0,
+    title: room.title,
+    panorama: room.image,
+    hotSpots: room.links.map(l => ({
+      pitch: l.pitch || 0,
+      yaw: l.yaw || 0,
       type: "scene",
-      sceneId: target
+      text: CMS[l.to] ? CMS[l.to].title : l.to,
+      sceneId: l.to
     }))
   };
 });
 
-/* =========================
-   INIT VIEWER
-========================= */
-const viewer = pannellum.viewer('panorama', {
-  default: {
-    firstScene: "living",
-    sceneFadeDuration: 800,
-    autoLoad: true,
-    showControls: false,
-    loadingLabel: "Mekan Yükleniyor..."
-  },
-  scenes: scenes
-});
+/* =========================================================
+   VIEWER
+   ========================================================= */
+let viewer;
+let assetOk = true;
 
-/* =========================
-   PLAN AUTO
-========================= */
+try {
+  viewer = pannellum.viewer('panorama', {
+    default: {
+      firstScene: START_SCENE,
+      sceneFadeDuration: 900,
+      autoLoad: true,
+      showControls: false,
+      compass: true,
+      hfov: 100,
+      minHfov: 50,
+      maxHfov: 120,
+      loadingLabel: "Mekân yükleniyor…"
+    },
+    scenes: scenes
+  });
+} catch (err) {
+  showAssetError("Görüntüleyici başlatılamadı: " + err.message);
+}
+
+if (viewer) {
+  viewer.on('load', () => {
+    hideLoader();
+  });
+  viewer.on('error', (msg) => {
+    showAssetError();
+  });
+  viewer.on('scenechange', (sceneId) => {
+    setUI(sceneId);
+    updateHash(sceneId);
+  });
+  viewer.on('animatefinished', updateCompass);
+  viewer.on('mouseup', updateCompass);
+  viewer.on('touchend', updateCompass);
+}
+
+function showAssetError(msg) {
+  assetOk = false;
+  hideLoader();
+  const box = document.getElementById('assetError');
+  if (msg) document.getElementById('assetErrorMsg').textContent = msg;
+  box.classList.add('show');
+}
+
+function hideLoader() {
+  document.getElementById('loader').classList.add('hide');
+}
+
+/* =========================================================
+   MİNİ PLAN (harita)
+   ========================================================= */
 const planNodes = document.getElementById("planNodes");
-
 Object.keys(CMS).forEach(k => {
   const n = document.createElement("div");
   n.className = "node " + k;
   n.style.left = CMS[k].plan.x + "px";
   n.style.top = CMS[k].plan.y + "px";
+  n.title = CMS[k].title;
   n.onclick = () => go(k);
   planNodes.appendChild(n);
 });
 
-/* =========================
-   NAV AUTO
-========================= */
+/* =========================================================
+   ALT GEZİNME MENÜSÜ
+   ========================================================= */
 const nav = document.getElementById("nav");
-
-Object.keys(CMS).forEach(k => {
-  const s = document.createElement("span");
-  s.innerText = CMS[k].title;
-  s.className = k;
-  s.onclick = () => go(k);
-  nav.appendChild(s);
+const sceneOrder = Object.keys(CMS);
+sceneOrder.forEach(k => {
+  const el = document.createElement("div");
+  el.className = "item " + k;
+  el.innerHTML = `<span class="ic">${CMS[k].icon || "📍"}</span><span>${CMS[k].title}</span>`;
+  el.onclick = () => go(k);
+  nav.appendChild(el);
 });
 
-/* =========================
-   NAVIGATION
-========================= */
+/* =========================================================
+   GEZİNME
+   ========================================================= */
+let currentScene = START_SCENE;
+
 function go(scene) {
+  if (!CMS[scene] || !viewer) return;
+  currentScene = scene;
   viewer.loadScene(scene);
-  setUI(scene);
 }
 
-/* =========================
-   UI UPDATE
-========================= */
+function goRelative(step) {
+  const idx = sceneOrder.indexOf(currentScene);
+  const next = sceneOrder[(idx + step + sceneOrder.length) % sceneOrder.length];
+  go(next);
+}
+
 function setUI(scene) {
+  currentScene = scene;
   document.getElementById("label").innerText = CMS[scene].title;
+  document.getElementById("descBox").innerText = CMS[scene].description || "";
 
-  document.querySelectorAll(".bottom-nav span").forEach(el => {
-    el.classList.remove("active");
-  });
+  document.querySelectorAll(".bottom-nav .item").forEach(el => el.classList.remove("active"));
+  const activeNav = document.querySelector(".bottom-nav ." + scene);
+  if (activeNav) activeNav.classList.add("active");
 
-  const active = document.querySelector(".bottom-nav ." + scene);
-  if (active) active.classList.add("active");
+  document.querySelectorAll(".node").forEach(el => el.classList.remove("current"));
+  const activeNode = document.querySelector(".node." + scene);
+  if (activeNode) activeNode.classList.add("current");
 }
 
-/* =========================
-   FULLSCREEN
-========================= */
+function updateHash(scene) {
+  history.replaceState(null, "", "#" + scene);
+}
+
+/* Sayfa ilk açıldığında URL'deki #hash mekânı varsa oradan başla */
+(function initFromHash() {
+  const h = location.hash.replace("#", "");
+  if (h && CMS[h]) {
+    setTimeout(() => { if (viewer) go(h); }, 50);
+  }
+})();
+
+/* =========================================================
+   BİLGİ KUTUSU (tıkla / I tuşu ile aç-kapat)
+   ========================================================= */
+const uiBox = document.getElementById("uiBox");
+function toggleInfo() { uiBox.classList.toggle("info-open"); }
+uiBox.addEventListener("click", toggleInfo);
+
+/* =========================================================
+   PUSULA
+   ========================================================= */
+function updateCompass() {
+  if (!viewer) return;
+  const yaw = viewer.getYaw();
+  document.getElementById("compassNeedle").style.transform = "rotate(" + (-yaw) + "deg)";
+}
+setInterval(updateCompass, 200);
+
+/* =========================================================
+   MİNİ PLAN GÖSTER/GİZLE
+   ========================================================= */
+function toggleMinimap() {
+  document.getElementById("plan-wrapper").classList.toggle("hidden");
+}
+
+/* =========================================================
+   OTOMATİK DÖNDÜRME
+   ========================================================= */
+let autoActive = false;
+const autoBtn = document.getElementById("autoBtn");
+function toggleAuto() {
+  if (!viewer) return;
+  autoActive = !autoActive;
+  if (autoActive) {
+    viewer.startAutoRotate(-2);
+    autoBtn.classList.add("active");
+  } else {
+    viewer.stopAutoRotate();
+    autoBtn.classList.remove("active");
+  }
+}
+autoBtn.onclick = toggleAuto;
+/* Kullanıcı sürüklediğinde otomatik döndürmeyi durdur */
+document.getElementById("panorama").addEventListener("pointerdown", () => {
+  if (autoActive) toggleAuto();
+});
+
+/* =========================================================
+   TAM EKRAN
+   ========================================================= */
+const fsBtn = document.getElementById("fsBtn");
 function toggleFullscreen() {
   if (!document.fullscreenElement) {
-    document.documentElement.requestFullscreen();
+    document.documentElement.requestFullscreen().catch(() => {});
   } else {
     document.exitFullscreen();
   }
 }
-
-/* KEYBOARD */
-document.addEventListener("keydown", e => {
-  if (e.key.toLowerCase() === "f") toggleFullscreen();
+fsBtn.onclick = toggleFullscreen;
+document.addEventListener("fullscreenchange", () => {
+  fsBtn.innerHTML = document.fullscreenElement ? "✕" : "⛶";
 });
 
-/* INIT */
-setUI("living");
+/* =========================================================
+   PAYLAŞ
+   ========================================================= */
+document.getElementById("shareBtn").onclick = shareTour;
+function shareTour() {
+  const url = location.origin + location.pathname + "#" + currentScene;
+  if (navigator.share) {
+    navigator.share({ title: document.title, url: url }).catch(() => {});
+  } else if (navigator.clipboard) {
+    navigator.clipboard.writeText(url).then(() => showToast("Bağlantı kopyalandı"));
+  } else {
+    showToast(url);
+  }
+}
 
-/* =======================================================
-   SAĞ TIKLAMAYI VE KÜTÜPHANE MENÜSÜNÜ TAMAMEN KİLİTLEYEN KOD
-   ======================================================= */
-document.addEventListener('contextmenu', function(e) {
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+/* =========================================================
+   YARDIM / KISAYOL MODALI
+   ========================================================= */
+const helpModal = document.getElementById("helpModal");
+document.getElementById("helpBtn").onclick = () => helpModal.classList.add("show");
+document.getElementById("helpClose").onclick = () => helpModal.classList.remove("show");
+helpModal.addEventListener("click", (e) => { if (e.target === helpModal) helpModal.classList.remove("show"); });
+
+/* =========================================================
+   KLAVYE KISAYOLLARI
+   ========================================================= */
+document.addEventListener("keydown", (e) => {
+  const k = e.key.toLowerCase();
+  if (k === "f") toggleFullscreen();
+  else if (k === "arrowright") goRelative(1);
+  else if (k === "arrowleft") goRelative(-1);
+  else if (k === "a") toggleAuto();
+  else if (k === "m") toggleMinimap();
+  else if (k === "i") toggleInfo();
+  else if (k === "v") toggleVR();
+  else if (k === "s") shareTour();
+  else if (k === "escape") helpModal.classList.remove("show");
+});
+
+/* =========================================================
+   SAĞ TIK / TARAYICI BAĞLAM MENÜSÜNÜ ENGELLE
+   ========================================================= */
+document.addEventListener('contextmenu', function (e) {
   e.preventDefault();
   e.stopPropagation();
   e.stopImmediatePropagation();
 }, true);
 
-
-/* =======================================================
-   VR / JİROSKOP (HAREKET) MODU FONKSİYONLARI (YENİ)
-   ======================================================= */
+/* =========================================================
+   VR / JİROSKOP (HAREKET) MODU
+   ========================================================= */
 let vrActive = false;
+const vrBtn = document.getElementById("vrBtn");
+vrBtn.onclick = toggleVR;
 
 function toggleVR() {
-  // Cihazın jiroskop desteği kontrol edilir
-  if (!viewer.isOrientationSupported()) {
-    alert("Bu cihazda veya tarayıcıda hareket sensörü desteklenmiyor veya engellenmiş.");
+  if (!viewer || !viewer.isOrientationSupported()) {
+    showToast("Bu cihazda hareket sensörü desteklenmiyor");
     return;
   }
-
-  // Modern iOS (iPhone) cihazlar için kullanıcı izni tetikleme mekanizması
   if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
     DeviceOrientationEvent.requestPermission()
-      .then(permissionState => {
-        if (permissionState === 'granted') {
-          handleVRToggle();
-        } else {
-          alert("Sanal turu hareketle gezebilmek için sensör izni vermeniz gerekmektedir.");
-        }
+      .then(state => {
+        if (state === 'granted') handleVRToggle();
+        else showToast("Hareket sensörü izni reddedildi");
       })
-      .catch(console.error);
+      .catch(() => showToast("Sensör izni alınamadı"));
   } else {
-    // Android ve diğer standart tarayıcılar için doğrudan başlatma
     handleVRToggle();
   }
 }
 
 function handleVRToggle() {
-  const vrBtn = document.querySelector('.vr-btn');
   if (!vrActive) {
     viewer.startOrientation();
     vrActive = true;
-    vrBtn.style.background = "#43627D"; // Aktif olduğunda buton rengi mavi olur
+    vrBtn.classList.add("active");
   } else {
     viewer.stopOrientation();
     vrActive = false;
-    vrBtn.style.background = "rgba(0,0,0,0.35)"; // Kapatıldığında eski haline döner
+    vrBtn.classList.remove("active");
   }
 }
 
+/* =========================================================
+   İLK DURUM
+   ========================================================= */
+setUI(START_SCENE);
 </script>
 
 </body>
